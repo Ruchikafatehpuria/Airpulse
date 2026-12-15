@@ -29,14 +29,42 @@ _cache = {}
 CACHE_SECONDS = 15 * 60
 
 
+STALE_SECONDS = 6 * 3600   # if a refresh fails, keep serving the last good answer this long
+
+
+class UpstreamError(requests.HTTPError):
+    """An upstream API refused the request; the message carries its stated reason."""
+
+
+def http_json(url, params, timeout=20):
+    """GET JSON. On HTTP errors, raise UpstreamError with the API's own reason (e.g. Open-Meteo's
+    "Daily API request limit exceeded"). Retries once after a short pause on 429 / 5xx."""
+    for attempt in range(2):
+        resp = requests.get(url, params=params, timeout=timeout)
+        if resp.status_code < 400:
+            return resp.json()
+        if attempt == 0 and (resp.status_code == 429 or resp.status_code >= 500):
+            time.sleep(1.5)
+            continue
+        try:
+            reason = resp.json().get("reason") or resp.text[:160]
+        except ValueError:
+            reason = resp.text[:160]
+        host = url.split("/")[2]
+        raise UpstreamError(f"{host} answered {resp.status_code}: {reason}", response=resp)
+
+
 def _get_json(url, params, timeout=20):
     key = (url, tuple(sorted(params.items())))
     hit = _cache.get(key)
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         return hit[1]
-    resp = requests.get(url, params=params, timeout=timeout)
-    resp.raise_for_status()
-    data = resp.json()
+    try:
+        data = http_json(url, params, timeout)
+    except requests.RequestException:
+        if hit and time.time() - hit[0] < STALE_SECONDS:
+            return hit[1]
+        raise
     _cache[key] = (time.time(), data)
     return data
 

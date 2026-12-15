@@ -103,9 +103,8 @@ def _cached_swr(key, seconds, fn, max_stale=6 * 3600):
 
 
 def _get(url, params, timeout=25):
-    r = requests.get(url, params=params, timeout=timeout)
-    r.raise_for_status()
-    return r.json()
+    from .sources import http_json
+    return http_json(url, params, timeout)
 
 
 def _num(v, nd=1):

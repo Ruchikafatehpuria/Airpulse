@@ -44,7 +44,14 @@ _bg_started = False
 def current(refresh=False):
     with _lock:
         if refresh or not _state["forecast"] or time.time() - _state["at"] > CACHE_SECONDS:
-            fc, hourly, node = engine.run_forecast(save=True)
+            try:
+                fc, hourly, node = engine.run_forecast(save=True)
+            except Exception as exc:
+                # Keep serving the last good forecast for a few hours rather than failing.
+                if _state["forecast"] and time.time() - _state["at"] < 6 * 3600:
+                    _state["error"] = str(exc)
+                    return _state["forecast"], _state["hourly"], _state["node"]
+                raise
             _state.update(forecast=fc, hourly=hourly, node=node, at=time.time(), error=None)
         return _state["forecast"], _state["hourly"], _state["node"]
 
@@ -117,6 +124,18 @@ for _path in SPA_ROUTES:
 @app.route("/favicon.ico")
 def favicon():
     return send_from_directory(app.static_folder, "icon.svg", mimetype="image/svg+xml")
+
+
+@app.errorhandler(Exception)
+def api_crash(exc):
+    """An unexpected failure in an API route answers with JSON, not Flask's HTML 500 page."""
+    from werkzeug.exceptions import HTTPException
+    if isinstance(exc, HTTPException):
+        return exc
+    app.logger.exception("Unhandled error on %s", request.path)
+    if request.path.startswith("/api/"):
+        return jsonify({"error": f"Data is unavailable right now ({exc}). Try again in a minute."}), 503
+    return "Something went wrong. Try again in a minute.", 500
 
 
 @app.errorhandler(404)
@@ -437,7 +456,7 @@ def api_backtest():
 # --------------------------------------------------------------- AIRPULSE API
 def _api_error(exc, what):
     app.logger.warning("%s failed: %s", what, exc)
-    return jsonify({"error": f"{what} is unavailable right now ({exc.__class__.__name__}). Try again in a minute."}), 503
+    return jsonify({"error": f"{what} is unavailable right now ({exc}). Try again in a minute."}), 503
 
 
 _ml_cache = {}
