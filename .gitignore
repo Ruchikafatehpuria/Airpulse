@@ -1,0 +1,8 @@
+server/.venv/
+server/.env
+server/subscribers.json
+server/data/*.db
+__pycache__/
+.pytest_cache/
+.DS_Store
+server/data/secret_key

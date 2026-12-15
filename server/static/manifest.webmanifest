@@ -1,0 +1,38 @@
+{
+  "name": "AIRPULSE: air pollution & weather forecasting, Delhi NCR",
+  "short_name": "AIRPULSE",
+  "description": "Live air quality, weather and AI forecasts for Delhi NCR.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050a13",
+  "theme_color": "#050a13",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live dashboard",
+      "url": "/dashboard"
+    },
+    {
+      "name": "AI forecast",
+      "url": "/forecast"
+    },
+    {
+      "name": "Phone view",
+      "url": "/m"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block head %}
+<style>
+.adm-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+.chs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.chs div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.chs b { display: block; }
+.ch-on { color: #155f2c; } .offc { color: #9b6a00; }
+.team-row { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: 8px; margin-bottom: 8px; }
+pre.msg { white-space: pre-wrap; font: 13px var(--text); margin: 0; max-height: 4.5em; overflow: hidden; }
+@media (max-width: 760px) { .chs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .team-row { grid-template-columns: minmax(0, 1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="band">
+  <div class="wrap">
+    <div class="adm-head">
+      <h1>Admin</h1>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="test">Send test alert to all subscribers</button>
+        <a class="btn ghost" href="{{ url_for('admin_logout') }}" style="color:var(--ink)">Log out</a>
+      </div>
+    </div>
+    {% if default_pw %}<div class="notice err">You're using the default password. Set <b>ADMIN_PASSWORD</b> in server/.env before putting this site online.</div>{% endif %}
+    <div id="test-result" role="status" aria-live="polite"></div>
+
+    <h2 style="margin-top:20px">Data sources</h2>
+    <div class="chs">
+      <div><b>Weather + pollution forecast</b><span class="small {{ 'ch-on' if data.open_meteo == 'Open-Meteo' else 'offc' }}">{{ data.open_meteo }}</span></div>
+      <div><b>OpenWeather</b><span class="small {{ 'ch-on' if data.openweather_ok else 'offc' }}">{{ 'Connected' if data.openweather_ok else ('Key set, not answering yet' if data.openweather else 'Not set up') }}</span></div>
+      <div><b>Sensor node</b><span class="small {{ 'ch-on' if data.node in ('thingspeak', 'direct') else 'offc' }}">{{ {'thingspeak': 'ThingSpeak live', 'direct': 'Posting to this server', 'simulated': 'Simulated (demo)'}.get(data.node, 'No data') }}</span></div>
+    </div>
+    {% if data.openweather and not data.openweather_ok %}<p class="small muted">A new OpenWeather key can take up to a couple of hours to start working. Check the key in server/.env, then restart.</p>{% endif %}
+
+    <h2 style="margin-top:20px">Alert channels</h2>
+    <div class="chs">
+      {% for key, label in [("whatsapp", "WhatsApp"), ("sms", "SMS"), ("email", "Email"), ("telegram", "Telegram")] %}
+        <div><b>{{ label }}</b><span class="small {{ 'ch-on' if channels[key] else 'offc' }}">{{ 'Connected' if channels[key] else 'Not set up' }}</span></div>
+      {% endfor %}
+    </div>
+    <p class="small muted">Set the keys in server/.env (see .env.example), then restart. Subscribers on channels that aren't set up are kept and start receiving once the channel is connected.</p>
+
+    <h2 style="margin-top:30px">Subscribers ({{ subs|length }})</h2>
+    {% if subs %}
+    <div class="scroll"><table class="tbl" id="subs">
+      <thead><tr><th>Name</th><th>Group</th><th>Channel</th><th>Contact</th><th>Alert at</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+      <tbody>
+      {% for s in subs %}
+        <tr><td>{{ s.name }}</td><td>{{ s.group }}</td><td>{{ s.channel }}</td><td>{{ s.to }}</td>
+          <td>{{ (s.min_level or 'POOR')|title }}+</td><td>{{ 'Paused' if s.paused else 'Active' }}</td><td class="small">{{ (s.joined or '')[:10] }}</td>
+          <td><button class="btn ghost rm" style="color:var(--poor);min-height:36px;padding:0 12px" data-channel="{{ s.channel }}" data-to="{{ s.to }}">Remove</button></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="muted">No subscribers yet. Share the <a href="/alerts">Get alerts</a> page.</p>{% endif %}
+
+    <h2 style="margin-top:30px">Recent alerts</h2>
+    {% if log %}
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>Sent</th><th>For</th><th>To</th><th>Channel</th><th>Status</th><th>Message</th></tr></thead>
+      <tbody>{% for a in log %}<tr><td class="small" style="white-space:nowrap">{{ a.sent_at.replace('T', ' ')[:16] }}</td><td style="white-space:nowrap">{{ a.target_date }}</td><td>{{ a.recipient }}</td><td>{{ a.channel }}</td><td class="small">{{ a.status }}</td><td><pre class="msg">{{ a.message }}</pre></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted">No alerts sent yet. They go out at {{ alert_time }} when the level is Poor or worse.</p>{% endif %}
+  </div>
+</section>
+
+<section class="band soft">
+  <div class="wrap" style="max-width:900px">
+    <h2>Team page</h2>
+    <form id="team-form">
+      <div class="cols c2">
+        <div class="field"><label for="team_name">Team name</label><input id="team_name" value="{{ team.team_name }}" maxlength="80"></div>
+        <div class="field"><label for="college">College</label><input id="college" value="{{ team.college }}" maxlength="120"></div>
+      </div>
+      <div class="team-row small muted"><span>Name</span><span>USN</span><span>Role</span></div>
+      {% for m in team.members %}
+        <div class="team-row member-row">
+          <input aria-label="Member {{ loop.index }} name" value="{{ m.name }}" maxlength="80">
+          <input aria-label="Member {{ loop.index }} USN" value="{{ m.usn }}" maxlength="20">
+          <input aria-label="Member {{ loop.index }} role" value="{{ m.role }}" maxlength="60" placeholder="e.g. Hardware">
+        </div>
+      {% endfor %}
+      <button class="btn" type="submit" style="margin-top:8px">Save team</button>
+      <span id="team-result" class="small" role="status" style="margin-left:10px"></span>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+{
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status); return d; });
+  const note = (el, cls, text) => { el.innerHTML = ""; const d = document.createElement("div"); d.className = "notice " + cls; d.textContent = text; el.appendChild(d); };
+
+  document.getElementById("test").addEventListener("click", async e => {
+    e.target.disabled = true;
+    const out = document.getElementById("test-result");
+    note(out, "info", "Sending…");
+    try {
+      const d = await post("/api/alerts/test");
+      const failed = (d.results || []).filter(r => !r.status.startsWith("sent"));
+      note(out, failed.length ? "err" : "ok", `Sent ${d.sent} of ${(d.results || []).length}.` + (failed.length ? " Failed: " + failed.map(f => `${f.to} (${f.status.replace("failed: ", "")})`).join("; ") : ""));
+    } catch (err) { note(out, "err", err.message); }
+    e.target.disabled = false;
+  });
+
+  document.querySelectorAll(".rm").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true;
+    try { await post("/api/admin/unsubscribe", { channel: b.dataset.channel, to: b.dataset.to }); b.closest("tr").remove(); }
+    catch (err) { b.disabled = false; b.textContent = "Error"; }
+  }));
+
+  document.getElementById("team-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const members = [...document.querySelectorAll(".member-row")].map(r => { const i = r.querySelectorAll("input"); return { name: i[0].value.trim(), usn: i[1].value.trim(), role: i[2].value.trim() }; });
+    const out = document.getElementById("team-result");
+    try { await post("/api/admin/team", { team_name: document.getElementById("team_name").value.trim(), college: document.getElementById("college").value.trim(), members }); out.textContent = "Saved. The Team page is updated."; }
+    catch (err) { out.textContent = "Could not save: " + err.message; }
+  });
+}
+</script>
+{% endblock %}

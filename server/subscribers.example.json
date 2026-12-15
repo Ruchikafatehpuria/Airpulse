@@ -1,0 +1,6 @@
+[
+  {"name": "Arjun",  "group": "rider",   "channel": "whatsapp", "to": "+919800000001"},
+  {"name": "Suresh", "group": "police",  "channel": "sms",      "to": "+919800000002"},
+  {"name": "Priya",  "group": "teacher", "channel": "telegram", "to": "123456789"},
+  {"name": "Demo",   "group": "general", "channel": "console",  "to": "console"}
+]

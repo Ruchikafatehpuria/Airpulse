@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIRPULSE report · {{ generated[:10] }}</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<style>
+  :root { --ink: #0b1626; --muted: #5d7286; --line: #d9e2ea; --accent: #0891b2; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 -apple-system, "Segoe UI", Inter, Roboto, sans-serif; color: var(--ink); margin: 0; background: #eef3f7; }
+  .page { max-width: 920px; margin: 24px auto; background: #fff; padding: 40px 44px; border-radius: 14px; box-shadow: 0 10px 40px -20px rgba(0,0,0,.25); }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -.02em; } h2 { font-size: 17px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); }
+  .brand { color: var(--accent); font-weight: 800; letter-spacing: .14em; font-size: 13px; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  .kpi { border: 1px solid var(--line); border-radius: 10px; padding: 12px; } .kpi b { display: block; font-size: 24px; } .kpi span { color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; } th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; } th { color: var(--muted); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .ins { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: #f5f9fc; } .ins b { display: block; }
+  .note { color: var(--muted); font-size: 11.5px; } .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  button { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 600; cursor: pointer; }
+  @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; max-width: none; padding: 0; } .noprint { display: none; } h2 { break-after: avoid; } table { break-inside: auto; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="bar">
+    <div>
+      <div class="brand">AIRPULSE</div>
+      <h1>Air quality &amp; forecast report · Delhi NCR</h1>
+      <div class="meta">Generated {{ generated.replace('T', ' ')[:16] }} IST · Air Pollution–Weather Coupled Forecasting System (Project P46)</div>
+    </div>
+    <div class="noprint"><button onclick="window.print()">Print / Save as PDF</button> <a href="/" style="margin-left:8px;color:var(--muted)">Back</a></div>
+  </div>
+
+  {% if live %}
+  <div class="kpis">
+    <div class="kpi"><b style="color: {{ live.category.colour if live.category else '#000' }}">{{ live.aqi or '—' }}</b><span>AQI New Delhi · {{ live.category.name if live.category else '' }} (24-h, model)</span></div>
+    <div class="kpi"><b>{{ live.pm25 }}</b><span>PM2.5 µg/m³ now (model)</span></div>
+    <div class="kpi"><b>{{ live.weather.temp }} °C</b><span>{{ live.weather.condition }} · RH {{ live.weather.rh }}%</span></div>
+    <div class="kpi"><b>{{ live.weather.wind }} km/h</b><span>wind · mixing height {{ live.weather.mixing_height_m }} m</span></div>
+  </div>
+  <p class="note">CPCB health statement: {{ live.category.health if live.category else '' }}</p>
+
+  <h2>Pollutants · New Delhi</h2>
+  <table><tr><th>Pollutant</th><th class="n">Now</th><th>Unit</th><th class="n">3 h ago</th><th class="n">% of India limit</th><th>Limit basis</th></tr>
+  {% for p in live.pollutants %}<tr><td>{{ p.label }}</td><td class="n">{{ p.value }}</td><td>{{ p.unit }}</td><td class="n">{{ p.prev_3h }}</td><td class="n">{{ p.pct_of_limit }}%</td><td>{{ p.limit }} ({{ p.avg }})</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+
+  {% if tomorrow %}
+  <h2>Tomorrow-warning rule ({{ tomorrow.target_date }})</h2>
+  <p><span class="dot" style="background: {{ tomorrow.colour }}"></span><b>{{ tomorrow.headline }}</b> · risk score {{ tomorrow.score }}/{{ tomorrow.max_score }}{% if tomorrow.expected_aqi %} · expected AQI about {{ tomorrow.expected_aqi }} ({{ tomorrow.expected_category }}){% endif %}</p>
+  {% endif %}
+
+  {% if ml %}
+  <h2>ML forecast · New Delhi grid cell</h2>
+  <table><tr><th>Horizon</th><th>Time (IST)</th><th class="n">PM2.5</th><th class="n">80% range</th><th class="n">PM10</th><th class="n">AQI (indicative)</th><th>Category</th><th class="n">CAMS PM2.5</th></tr>
+  {% for p in ml.points %}<tr><td>+{{ p.h }} h</td><td>{{ p.time.replace('T', ' ') }}</td><td class="n">{{ p.pm25 }}</td><td class="n">{{ p.pm25_lo }}–{{ p.pm25_hi }}</td><td class="n">{{ p.pm10 }}</td><td class="n">{{ p.aqi }}</td><td>{{ p.category }}</td><td class="n">{{ p.cams_pm25 }}</td></tr>{% endfor %}
+  </table>
+  <p class="note">Forecast from {{ ml.origin.replace('T', ' ') }}. µg/m³. Gradient-boosting / random-forest models, one per horizon.{% if metrics %} Test-period MAE at 24 h: {{ metrics.horizons.pm25['24'].scores[metrics.horizons.pm25['24'].best].mae }} µg/m³ (persistence {{ metrics.horizons.pm25['24'].scores.persistence.mae }}); 80% range coverage {{ (metrics.horizons.pm25['24'].interval_coverage * 100)|round|int }}%.{% endif %}</p>
+  {% endif %}
+
+  {% if insights %}
+  <h2>Insights</h2>
+  {% for i in insights %}<div class="ins"><b>{{ i.title }}</b>{{ i.text }}</div>{% endfor %}
+  {% endif %}
+
+  {% if locs %}
+  <h2>Delhi NCR locations</h2>
+  <table><tr><th>Location</th><th class="n">AQI (24 h)</th><th>Category</th><th class="n">PM2.5</th><th class="n">PM10</th><th class="n">Temp °C</th><th class="n">RH %</th><th class="n">Wind km/h</th></tr>
+  {% for l in locs %}<tr><td>{{ l.name }}</td><td class="n">{{ l.aqi }}</td><td><span class="dot" style="background: {{ l.category.colour if l.category else '#999' }}"></span>{{ l.category.name if l.category else '—' }}</td><td class="n">{{ l.pm25 }}</td><td class="n">{{ l.pm10 }}</td><td class="n">{{ l.weather.temp }}</td><td class="n">{{ l.weather.rh }}</td><td class="n">{{ l.weather.wind }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+
+  <h2>Data &amp; limitations</h2>
+  <p class="note">Air quality: CAMS global atmospheric composition model via Open-Meteo (model estimates on a ~40 km grid, not ground-station measurements). Weather: Open-Meteo weather models; history from ERA5 reanalysis. AQI: CPCB National Air Quality Index method. ML trained on {{ metrics.data.rows if metrics else '—' }} hourly rows with a chronological train/test split. Forecasts are guidance, not medical advice. In an emergency call 112.</p>
+  {% if errors %}<p class="note">Unavailable at generation time: {{ errors|join(', ') }}.</p>{% endif %}
+</div>
+</body>
+</html>

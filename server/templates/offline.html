@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Offline{% endblock %}
+{% block content %}
+<section class="band">
+  <div class="wrap" style="max-width:640px">
+    <h1>You're offline</h1>
+    <p class="lead">This page hasn't been saved on your phone yet. Pages you opened before, like the home page and the phone view, still show the last forecast they loaded.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn" href="/m">Open the saved phone view</a>
+      <button class="btn ghost" style="color:var(--ink)" onclick="location.reload()">Try again</button>
+    </div>
+  </div>
+</section>
+{% endblock %}

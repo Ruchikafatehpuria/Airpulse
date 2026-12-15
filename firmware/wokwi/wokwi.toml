@@ -1,0 +1,6 @@
+# For the Wokwi VS Code extension (optional). On wokwi.com you only need
+# sketch.ino, diagram.json and libraries.txt.
+[wokwi]
+version = 1
+firmware = '.pio/build/esp32/firmware.bin'
+elf = '.pio/build/esp32/firmware.elf'

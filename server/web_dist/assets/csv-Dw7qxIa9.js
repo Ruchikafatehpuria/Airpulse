@@ -1,0 +1,2 @@
+function e(e,t){if(!e.length)return;let n=Object.keys(e[0]),r=e=>{let t=e==null?``:String(e);return/[",\n]/.test(t)?`"${t.replace(/"/g,`""`)}"`:t},i=[n.join(`,`),...e.map(e=>n.map(t=>r(e[t])).join(`,`))].join(`
+`),a=URL.createObjectURL(new Blob([i],{type:`text/csv`})),o=document.createElement(`a`);o.href=a,o.download=`airpulse-${t}.csv`,o.click(),setTimeout(()=>URL.revokeObjectURL(a),1e3)}export{e as t};

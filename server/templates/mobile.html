@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2f3a">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon.svg">
+<title>AIRPULSE · Tomorrow's air</title>
+<style>
+  :root { --level: #888; --ink: #1d2433; --muted: #6b7385; --bg: #f4f5f7; --card: #fff; --line: #e5e7ec; --chip: #fbe9e9; --chip-ink: #a32727; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #e5eef1; --muted: #9db3bb; --bg: #0b1b22; --card: #13303b; --line: #24434f; --chip: #451818; --chip-ink: #ffc9c9; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    background: var(--bg); color: var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+  header { background: #0f2f3a; color: #fff; padding: max(16px, env(safe-area-inset-top)) 18px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  header a { color: #7cc4ff; font-size: 14px; }
+  header b { font-size: 18px; } header span { color: #b9c0d0; font-size: 13px; display: block; }
+  .card { background: var(--card); margin: 14px; border-radius: 18px; padding: 20px; border: 1px solid var(--line); }
+  .hero { border-top: 10px solid var(--level); text-align: center; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .icon { font-size: 64px; line-height: 1; margin: 10px 0 4px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 6px 0; color: var(--level); }
+  .hi { font-size: 18px; color: var(--muted); margin: 0 0 8px; }
+  .aqi { display: inline-block; background: var(--level); color: #fff; border-radius: 999px; padding: 5px 14px;
+    font-weight: 700; font-size: 14px; }
+  .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .groups button { border: 1.5px solid var(--line); background: var(--card); border-radius: 12px; padding: 12px 6px; min-height: 48px;
+    font-size: 14px; font-weight: 600; color: var(--ink); }
+  .groups button.active { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
+  .why { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--chip); color: var(--chip-ink); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+  .chip.good { background: #e6f4ea; color: #1f7a3a; }
+  .tg { display: block; text-align: center; background: #2aabee; color: #fff; text-decoration: none;
+    border-radius: 12px; padding: 14px; font-weight: 700; }
+  .win { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .win div { background: var(--bg); border-radius: 12px; padding: 12px; }
+  .win b { display: block; font-size: 22px; white-space: nowrap; }
+  .days { display: grid; gap: 8px; }
+  .dayrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border-radius: 12px; border-left: 6px solid var(--c); background: var(--bg); }
+  .dayrow small { color: var(--muted); grid-column: 1 / -1; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .acts a, .acts button { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; font-family: inherit; font-weight: 700; font-size: 15px; text-decoration: none; border: 0; cursor: pointer; }
+  .wa { background: #1fa855; color: #fff; } .cp { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line) !important; }
+  [hidden] { display: none !important; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 20px 30px; }
+</style>
+</head>
+<body>
+<header><div><b>AIRPULSE</b><span>Know tomorrow's air, tonight · {{ location }}</span></div><a href="/">Full site</a></header>
+
+<section class="card hero">
+  <div class="eyebrow" id="date">Tomorrow</div>
+  <div class="icon" id="icon">⏳</div>
+  <h1 id="headline">Loading…</h1>
+  <p class="hi" id="hindi"></p>
+  <span class="aqi" id="aqi"></span>
+</section>
+
+<section class="card">
+  <div class="acts">
+    <a class="wa" id="wa" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
+    <button class="cp" id="cp" type="button">Copy</button>
+  </div>
+</section>
+
+<section class="card" id="now-card" hidden>
+  <h2>Right now</h2>
+  <div class="win">
+    <div><span class="hi" style="font-size:13px" id="now-wx"></span><b id="now-temp"></b></div>
+    <div><span class="hi" style="font-size:13px">AQI now (estimate)</span><b id="now-aqi"></b><span class="hi" style="font-size:13px" id="now-main"></span></div>
+  </div>
+</section>
+
+<section class="card" id="best-card" hidden>
+  <h2>Best time outside tomorrow</h2>
+  <div class="win">
+    <div><span class="hi" style="font-size:13px">Cleanest</span><b id="best" style="color:#2e9d4f"></b></div>
+    <div><span class="hi" style="font-size:13px">Avoid</span><b id="worst" style="color:#d93636"></b></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>I am a…</h2>
+  <div class="groups" id="groups">
+    <button data-g="rider">🛵 Rider</button>
+    <button data-g="police">👮 Traffic police</button>
+    <button data-g="teacher">🤰 Teacher</button>
+    <button data-g="general">🏠 Other</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>What to do tomorrow</h2>
+  <ul id="tips"></ul>
+</section>
+
+<section class="card">
+  <h2>Why</h2>
+  <div class="why" id="why"></div>
+</section>
+
+<section class="card" id="days-card" hidden>
+  <h2>Next 3 days</h2>
+  <div class="days" id="days"></div>
+</section>
+
+<section class="card" id="tg-card" hidden>
+  <a class="tg" id="tg-link" href="#">📲 Get the {{ alert_time }} alert on Telegram</a>
+</section>
+
+<section class="card">
+  <div class="acts">
+    <a class="cp" href="/subscribe">Get the {{ alert_time }} alert</a>
+    <button class="cp" id="install" type="button" hidden>Install app</button>
+  </div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<footer>Weather + pollution forecast for {{ location }} · checked every evening at {{ alert_time }}</footer>
+
+<script>
+const ICON = { GOOD: "🟢", MODERATE: "🟠", POOR: "🔴", SEVERE: "🟣" };
+const HINDI = {
+  SEVERE: "कल हवा बहुत खराब रहने की संभावना है।", POOR: "कल हवा खराब रहने की संभावना है।",
+  MODERATE: "कल हवा मध्यम रह सकती है।", GOOD: "कल हवा ठीक रहने की संभावना है।",
+};
+let fc = null;
+let group = localStorage.getItem("airalert-group") || "rider";
+
+function renderGroup() {
+  document.querySelectorAll("#groups button").forEach((b) => b.classList.toggle("active", b.dataset.g === group));
+  const ul = document.getElementById("tips"); ul.innerHTML = "";
+  const tips = (fc && fc.advice && fc.advice[group]) || [];
+  tips.forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+}
+
+document.getElementById("groups").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  group = b.dataset.g; localStorage.setItem("airalert-group", group); renderGroup();
+});
+
+async function load() {
+  try {
+    fc = await (await fetch("/api/forecast")).json();
+    document.documentElement.style.setProperty("--level", fc.colour);
+    document.getElementById("date").textContent = "Tomorrow · " + new Date(fc.target_date + "T00:00").toDateString();
+    document.getElementById("icon").textContent = ICON[fc.level];
+    document.getElementById("headline").textContent = fc.headline;
+    document.getElementById("hindi").textContent = HINDI[fc.level];
+    document.getElementById("aqi").textContent = fc.expected_aqi ? `AQI ~${fc.expected_aqi} · ${fc.expected_category}` : fc.level;
+    const why = document.getElementById("why"); why.innerHTML = "";
+    fc.reasons.filter((r) => r.points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).forEach((r) => {
+      const c = document.createElement("span");
+      c.className = "chip" + (r.points < 0 ? " good" : "");
+      c.textContent = `${r.factor}${r.value != null && typeof r.value !== "boolean" ? ": " + r.value + " " + r.unit : ""}`;
+      why.appendChild(c);
+    });
+    renderGroup();
+    const text = `AIRPULSE ${fc.location.name}: ${fc.headline} (${fc.target_date}).` +
+      (fc.expected_aqi ? ` Expected AQI about ${fc.expected_aqi}.` : "") +
+      (fc.best_hours ? ` Best time outside: ${fc.best_hours.best.from}–${fc.best_hours.best.to}.` : "");
+    document.getElementById("wa").href = "https://wa.me/?text=" + encodeURIComponent(text + "\n" + location.origin + "/m");
+    document.getElementById("cp").onclick = async () => {
+      try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) { toast("Couldn't copy"); }
+    };
+    if (fc.now) {
+      const n = fc.now;
+      document.getElementById("now-wx").textContent = `${n.description} · wind ${n.wind_kmh} km/h`;
+      document.getElementById("now-temp").textContent = `${Math.round(n.temp)}°C`;
+      const a = document.getElementById("now-aqi"); a.textContent = n.aqi_estimate ?? "–"; a.style.color = n.aqi_colour || "";
+      document.getElementById("now-main").textContent = n.aqi_category ? `${n.aqi_category} · mostly ${n.main_pollutant}` : "";
+      document.getElementById("now-card").hidden = false;
+    }
+    if (fc.best_hours) {
+      document.getElementById("best").textContent = `${fc.best_hours.best.from}–${fc.best_hours.best.to}`;
+      document.getElementById("worst").textContent = `${fc.best_hours.worst.from}–${fc.best_hours.worst.to}`;
+      document.getElementById("best-card").hidden = false;
+    }
+    const days = document.getElementById("days"); days.innerHTML = "";
+    (fc.outlook || []).forEach(d => {
+      const row = document.createElement("div"); row.className = "dayrow"; row.style.setProperty("--c", d.colour);
+      const a = document.createElement("b"); a.textContent = new Date(d.date + "T00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+      const b = document.createElement("span"); b.textContent = d.level[0] + d.level.slice(1).toLowerCase();
+      const c = document.createElement("small"); c.textContent = `${d.confidence} confidence` + (d.model_aqi ? ` · model AQI ${d.model_aqi}` : "");
+      row.append(a, b, c); days.append(row);
+    });
+    document.getElementById("days-card").hidden = !(fc.outlook || []).length;
+    const info = await (await fetch("/api/info")).json();
+    if (info.telegram_bot) {
+      document.getElementById("tg-link").href = info.telegram_bot;
+      document.getElementById("tg-card").hidden = false;
+    }
+  } catch (err) {
+    document.getElementById("headline").textContent = navigator.onLine ? "Could not load forecast" : "You're offline";
+  }
+}
+function toast(m) { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); }
+load();
+setInterval(load, 10 * 60 * 1000);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+let deferred;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; document.getElementById("install").hidden = false; });
+document.getElementById("install").addEventListener("click", async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; document.getElementById("install").hidden = true; });
+</script>
+</body>
+</html>
