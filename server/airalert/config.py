@@ -91,6 +91,11 @@ SECRET_KEY = _get("SECRET_KEY")
 # the "settings / stop" link inside alerts. Leave empty when running only on a laptop.
 PUBLIC_URL = _get("PUBLIC_URL")
 
+# Data relay: a GitHub Actions job (.github/workflows/data-relay.yml) saves fresh Open-Meteo answers
+# every 30 minutes. When Open-Meteo refuses this server (shared hosting addresses hit its daily
+# limit), the same answer is read from here instead. Set RELAY_URL to "off" to disable.
+RELAY_URL = _get("RELAY_URL", "https://raw.githubusercontent.com/Ruchikafatehpuria/Airpulse/relay/openmeteo.json")
+
 # --- Dashboard ---------------------------------------------------------------
 PORT = _int("PORT", 5050)
 DEMO_MODE = _get("DEMO_MODE", "auto")  # auto | 1 | 0

@@ -16,7 +16,7 @@ from pathlib import Path
 from flask import (Flask, jsonify, redirect, render_template, request, send_from_directory,
                    session, url_for)
 
-from airalert import alerts, backtest, config, engine, intel, ml, owm, predictor, storage
+from airalert import alerts, backtest, config, engine, intel, ml, owm, predictor, sources, storage
 from airalert.telegram_bot import GROUPS, TelegramBot
 
 app = Flask(__name__)
@@ -433,6 +433,7 @@ def api_info():
         "channels": config.channels_ready(),
         "demo_mode": config.demo_mode(),
         "openweather": owm.enabled(),
+        "relay": sources.relay_status(),
     })
 
 

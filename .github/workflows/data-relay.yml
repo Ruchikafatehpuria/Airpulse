@@ -1,0 +1,57 @@
+# Data relay: every 30 minutes, fetch the Open-Meteo data the website needs and publish it on the
+# `relay` branch. The hosted server reads it when Open-Meteo refuses its shared address
+# (see server/relay.py and RELAY_URL in server/airalert/config.py).
+# It pushes to `relay`, not `main`, so it does not trigger a Render redeploy.
+name: Data relay
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - server/relay.py
+      - server/airalert/sources.py
+      - server/airalert/intel.py
+      - server/airalert/dataset.py
+      - .github/workflows/data-relay.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-relay
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - name: Install
+        run: pip install -q -r server/requirements.txt
+
+      - name: Fetch and record Open-Meteo answers
+        working-directory: server
+        env:
+          TZ: Asia/Kolkata
+        run: python relay.py "$RUNNER_TEMP/relay/openmeteo.json"
+
+      - name: Publish on the relay branch
+        working-directory: ${{ runner.temp }}/relay
+        run: |
+          git init -q -b relay
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add openmeteo.json
+          git commit -q -m "Data relay $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" relay

@@ -36,20 +36,90 @@ class UpstreamError(requests.HTTPError):
     """An upstream API refused the request; the message carries its stated reason."""
 
 
+def relay_key(url, params):
+    """A stable key for one request: host/path?sorted params."""
+    from urllib.parse import urlencode
+    base = url.split("://", 1)[-1]
+    return base + "?" + urlencode(sorted((k, str(v)) for k, v in params.items()))
+
+
+RECORD = None   # relay.py sets this to a dict to record every Open-Meteo answer
+_relay = {"at": 0.0, "data": None, "generated_at": None, "used": 0, "last_used": None, "error": None}
+_relay_lock = __import__("threading").Lock()
+RELAY_REFRESH = 10 * 60
+RELAY_MAX_AGE = 12 * 3600       # ignore relay data older than this
+
+
+def _relay_entries():
+    """The relay file, fetched at most every 10 minutes (failures retried after 2 minutes)."""
+    url = config.RELAY_URL
+    if not url or url == "off" or RECORD is not None:
+        return None
+    with _relay_lock:
+        fresh_for = RELAY_REFRESH if _relay["data"] is not None else 120
+        if time.time() - _relay["at"] > fresh_for:
+            _relay["at"] = time.time()
+            try:
+                r = requests.get(url, timeout=15)
+                r.raise_for_status()
+                doc = r.json()
+                _relay.update(data=doc.get("entries") or {}, generated_at=doc.get("generated_at"), error=None)
+            except (requests.RequestException, ValueError) as exc:
+                _relay["error"] = f"{exc.__class__.__name__}"
+        if _relay["generated_at"]:
+            try:
+                age = (datetime.utcnow() - datetime.fromisoformat(_relay["generated_at"].rstrip("Z"))).total_seconds()
+                if age > RELAY_MAX_AGE:
+                    return None
+            except ValueError:
+                pass
+        return _relay["data"]
+
+
+def relay_status():
+    return {"url": config.RELAY_URL, "generated_at": _relay["generated_at"], "answers_served": _relay["used"],
+            "last_used": _relay["last_used"], "error": _relay["error"]}
+
+
+def _from_relay(url, params):
+    if "open-meteo.com" not in url:
+        return None
+    entries = _relay_entries()
+    hit = entries.get(relay_key(url, params)) if entries else None
+    if hit is not None:
+        _relay["used"] += 1
+        _relay["last_used"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    return hit
+
+
 def http_json(url, params, timeout=20):
     """GET JSON. On HTTP errors, raise UpstreamError with the API's own reason (e.g. Open-Meteo's
-    "Daily API request limit exceeded"). Retries once after a short pause on 429 / 5xx."""
+    "Daily API request limit exceeded"). Retries once on 429 / 5xx unless the daily limit is hit.
+    If Open-Meteo refuses or is unreachable, the same answer from the data relay is used instead."""
+    try:
+        return _http_json(url, params, timeout)
+    except requests.RequestException:
+        hit = _from_relay(url, params)
+        if hit is not None:
+            return hit
+        raise
+
+
+def _http_json(url, params, timeout):
     for attempt in range(2):
         resp = requests.get(url, params=params, timeout=timeout)
         if resp.status_code < 400:
-            return resp.json()
-        if attempt == 0 and (resp.status_code == 429 or resp.status_code >= 500):
-            time.sleep(1.5)
-            continue
+            data = resp.json()
+            if RECORD is not None and "open-meteo.com" in url:
+                RECORD[relay_key(url, params)] = data
+            return data
         try:
             reason = resp.json().get("reason") or resp.text[:160]
         except ValueError:
             reason = resp.text[:160]
+        if attempt == 0 and (resp.status_code == 429 or resp.status_code >= 500) and "Daily" not in reason:
+            time.sleep(1.5)
+            continue
         host = url.split("/")[2]
         raise UpstreamError(f"{host} answered {resp.status_code}: {reason}", response=resp)
 

@@ -322,7 +322,14 @@ def point_raw(lat, lon, name="Selected place"):
 
     def build():
         loc = {"id": f"pt-{lat:.3f},{lon:.3f}", "name": name, "lat": lat, "lon": lon, "area": "Delhi NCR"}
-        air, wx = _fetch_locations([loc])
+        try:
+            air, wx = _fetch_locations([loc])
+        except requests.RequestException:
+            # Open-Meteo refused this server and the relay only holds the tracked places:
+            # use the nearest tracked place (CAMS grid cells are about 40 km wide anyway).
+            near = min(locations(), key=lambda t: (t["lat"] - lat) ** 2 + (t["lon"] - lon) ** 2)
+            return {**near, **loc, "nearest_tracked": near["name"],
+                    "source": f"{near['source']} (nearest tracked place: {near['name']})"}
         o = _summarise(loc, air[0], wx[0])
         # which tracked places share the same CAMS grid cell
         try:
